@@ -22,6 +22,11 @@ SAIRA is a Python version, with several new features, of PACCE, our Perl code to
 equivalent widths ([Riffel & Borges Vale 2011, Ap&SS, 334, 351](https://ui.adsabs.harvard.edu/abs/2011Ap%26SS.334..351R)).
 It can be used as a Python library or through a PyQt5 graphical interface.
 
+SAIRA is an initiative of the [SAFFARY group](https://www.if.ufrgs.br/saffary/#tools) (Stellar
+Archaeology, Feeding, Feedback, Abundances, and Resolved spectroscopY in AGN), as part of its effort
+to provide the community with open source, easy-to-use codes for the analysis of astronomical
+spectra.
+
 ---
 
 ## Installation
