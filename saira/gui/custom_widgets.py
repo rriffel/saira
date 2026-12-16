@@ -1,6 +1,4 @@
-"""
-custom_widgets.py — Reusable GUI widgets for the SAIRA interface.
-"""
+"""widgets used in the SAIRA GUI"""
 
 import os
 from PyQt5.QtWidgets import (
@@ -12,10 +10,7 @@ from PyQt5.QtCore import Qt
 
 
 class FilePickerRow(QWidget):
-    """
-    A row widget with Label + QLineEdit + Browse button.
-    Used for selecting files or directories.
-    """
+    """label + line edit + Browse button, to pick a file or a folder"""
 
     def __init__(self, label_text, placeholder="", is_directory=False,
                  file_filter="All Files (*)", parent=None):
@@ -64,10 +59,7 @@ class FilePickerRow(QWidget):
 
 
 class ToggleDoubleRow(QWidget):
-    """
-    A checkbox-controlled row with a QDoubleSpinBox.
-    The spin box is disabled when the checkbox is unchecked.
-    """
+    """checkbox + spin box (float). Spin box off when unchecked"""
 
     def __init__(self, label_text, suffix="", min_val=0.0, max_val=999999.0,
                  decimals=2, default_val=0.0, parent=None):
@@ -109,9 +101,8 @@ class ToggleDoubleRow(QWidget):
 
 class ToggleValueFileRow(QWidget):
     """
-    A checkbox-controlled row that takes either a single number (QDoubleSpinBox)
-    or a file (QLineEdit + Browse button), selected with a Value/File combo box.
-    Everything is disabled when the checkbox is unchecked.
+    checkbox + a number (spin box) or a file (line edit + Browse), chosen in a Value/File combo.
+    All off when unchecked
     """
 
     MODES = ("Value", "File")
@@ -188,7 +179,7 @@ class ToggleValueFileRow(QWidget):
         return self.line_edit.text().strip()
 
     def value(self):
-        """The number or the file path, or None if the row is unchecked."""
+        """the number or the file, None if unchecked"""
         if not self.checkbox.isChecked():
             return None
         return self.file_path() if self.is_file() else self.spinbox.value()
@@ -205,10 +196,7 @@ class ToggleValueFileRow(QWidget):
 
 
 class ToggleIntRow(QWidget):
-    """
-    A checkbox-controlled row with a QSpinBox.
-    The spin box is disabled when the checkbox is unchecked.
-    """
+    """checkbox + spin box (int). Spin box off when unchecked"""
 
     def __init__(self, label_text, suffix="", min_val=1, max_val=100000,
                  default_val=100, parent=None):
@@ -248,10 +236,7 @@ class ToggleIntRow(QWidget):
 
 
 class ToggleTextRow(QWidget):
-    """
-    A checkbox-controlled row with a QLineEdit.
-    The line edit is disabled when the checkbox is unchecked.
-    """
+    """checkbox + line edit. Line edit off when unchecked"""
 
     def __init__(self, label_text, placeholder="", parent=None):
         super().__init__(parent)
@@ -288,10 +273,7 @@ class ToggleTextRow(QWidget):
 
 
 class ToggleFilePickerRow(QWidget):
-    """
-    A checkbox-controlled row with QLineEdit + Browse button.
-    Everything is disabled when the checkbox is unchecked.
-    """
+    """checkbox + line edit + Browse. All off when unchecked"""
 
     def __init__(self, label_text, placeholder="", is_directory=False,
                  file_filter="All Files (*)", parent=None):
@@ -352,9 +334,7 @@ class ToggleFilePickerRow(QWidget):
 
 
 class LogConsole(QTextEdit):
-    """
-    A styled, read-only text console for displaying log output.
-    """
+    """read only box where the log goes"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -363,7 +343,7 @@ class LogConsole(QTextEdit):
         self.setMinimumHeight(120)
 
     def append_log(self, text):
-        """Append text and scroll to bottom."""
+        """adds text and goes to the end"""
         self.append(text)
         scrollbar = self.verticalScrollBar()
         scrollbar.setValue(scrollbar.maximum())

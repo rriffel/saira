@@ -1,17 +1,13 @@
 """
-constants.py — Shared styling constants and light/dark theming for all SAIRA GUI modules.
+Colors and light/dark themes for the GUI.
 
-Widgets that need a themed color should NOT bake it into their own inline
-setStyleSheet() string. Instead, set a Qt dynamic property (e.g.
-``widget.setProperty("role", "mutedLabel")``) and let the app-wide stylesheet
-built by build_stylesheet() color it via a ``[role="..."]`` selector. That way,
-switching themes only requires re-applying the top-level stylesheet (see
-set_theme()) — every widget using a role re-colors automatically.
+Widgets should not have the color in their own setStyleSheet(). Give them a property
+instead, e.g. widget.setProperty("role", "mutedLabel"), and the stylesheet made by
+build_stylesheet() colors them with a [role="..."] selector. Changing the theme is then
+just applying the stylesheet again (set_theme()).
 
-Other modules should access colors as ``constants.ACCENT`` (via
-``from . import constants``) rather than ``from .constants import ACCENT``,
-so they see the live value after a theme switch instead of the one captured
-at import time.
+Use constants.ACCENT (with `from . import constants`), not `from .constants import ACCENT`,
+otherwise you keep the color from import time and it does not change with the theme.
 """
 
 _LIGHT = dict(
@@ -64,6 +60,8 @@ _DARK = dict(
     PROGRESS_BG="#334155",
 )
 
+# colors for the matplotlib figs (plot_dialog.py). Figures are always white,
+# whatever the theme, so these don't change
 PLOT_ACCENT = "#0D9488"
 PLOT_DANGER = "#EF4444"
 
@@ -76,12 +74,12 @@ def is_dark():
 
 
 def _apply(colors):
-    """Publish a palette's colors as module-level attributes (constants.ACCENT, etc.)."""
+    """puts the colors of a palette in the module (constants.ACCENT etc.)"""
     globals().update(colors)
 
 
 def build_stylesheet():
-    """Build the full app stylesheet from the current palette."""
+    """stylesheet of the whole app with the current palette"""
     c = _colors
     return f"""
 QMainWindow {{
@@ -297,7 +295,7 @@ QSplitter::handle {{
 
 
 def set_theme(dark):
-    """Switch the active palette and return the freshly built stylesheet."""
+    """changes the palette and returns the new stylesheet"""
     global _is_dark, _colors
     _is_dark = bool(dark)
     _colors = dict(_DARK if _is_dark else _LIGHT)

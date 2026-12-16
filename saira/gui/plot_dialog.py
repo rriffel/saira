@@ -1,10 +1,9 @@
 """
-plot_dialog.py — Scatter-plot dialog for the Results Preview table.
+Plot window for the results table.
 
-Lets the user plot any column, or an expression combining columns
-(e.g. `Mg2 - Fe5270`), against another, save the resulting figure, and
-overplot a second results file (e.g. another SAIRA run or a model grid)
-generated the same way — which may or may not include error columns.
+Plot one column (or an expression like `Mg2 - Fe5270`) against another, save the figure,
+and overplot a second results file (another SAIRA run, models, ...), with or without
+error columns.
 """
 
 import os
@@ -25,7 +24,7 @@ from .constants import PLOT_ACCENT, PLOT_DANGER
 
 
 class PlotDialog(QDialog):
-    """Pick X/Y columns (or expressions) from the results table and plot them."""
+    """pick X/Y (columns or expressions) from the results and plot"""
 
     def __init__(self, df, parent=None, label="Main"):
         super().__init__(parent)
@@ -46,17 +45,18 @@ class PlotDialog(QDialog):
             "Pick an index name, or type an expression combining indices "
             "(e.g. Mg2 - Fe5270, or log10(Hbeta)). For names with dots or "
             "dashes, wrap them in backticks, e.g. `NaI1.14` / Mg2. Error "
-            "columns (e_<name>) aren't listed — check \"Error bars\" to plot "
+            "columns (e_<name>) are not listed, use \"Error bars\" to plot "
             "them as error bars instead. Use \"Overplot File…\" to compare "
             "against another results CSV generated the same way; pick its "
-            "own X/Y below — it doesn't need error columns, and SAIRA "
-            "detects whether it has any."
+            "own X/Y below. It does not need error columns, SAIRA "
+            "checks if it has any."
         )
         info.setWordWrap(True)
         info.setProperty("role", "mutedLabel")
         info.setStyleSheet("font-size: 12px;")
         layout.addWidget(info)
 
+        # no e_<name> columns here, those are only for the error bars
         cols = [c for c in self.df.columns if c.lower() != 'file' and not c.startswith('e_')]
 
         form = QHBoxLayout()
@@ -138,6 +138,7 @@ class PlotDialog(QDialog):
         btn_row.addWidget(btn_close)
         layout.addLayout(btn_row)
 
+        # plot something right away if we have 2+ indices
         if len(cols) >= 2:
             self.combo_x.setCurrentText(cols[0])
             self.combo_y.setCurrentText(cols[1])
@@ -152,7 +153,7 @@ class PlotDialog(QDialog):
         return df.eval(expr)
 
     def _get_error(self, expr, df):
-        """Return the e_<name> column for a plain index name, or None if absent."""
+        """e_<name> column of an index, or None"""
         expr = expr.strip()
         err_col = f"e_{expr}"
         if expr in df.columns and err_col in df.columns:
@@ -160,11 +161,11 @@ class PlotDialog(QDialog):
         return None
 
     def _has_error_columns(self, df):
-        """True if a dataset provides any e_<name> error column at all."""
+        """True if there is any e_<name> column"""
         return any(c.startswith('e_') for c in df.columns)
 
     def _plot_dataset(self, ax, df, x_expr, y_expr, color, marker, label):
-        """Evaluate X/Y (and errors, if requested) for one dataset and draw it."""
+        """computes X/Y (and errors, if asked) for one dataset and plots it"""
         x = self._eval_expr(x_expr, df)
         y = self._eval_expr(y_expr, df)
 
@@ -225,7 +226,7 @@ class PlotDialog(QDialog):
                     self, "No error columns found",
                     f"No e_{x_expr} or e_{y_expr} column was found in any dataset, so no "
                     "error bars can be drawn. Error bars only work when X/Y is exactly an "
-                    "index name, not an expression — plotting without them."
+                    "index name, not an expression. Plotting without them."
                 )
 
         ax.set_xlabel(x_expr)
@@ -254,6 +255,7 @@ class PlotDialog(QDialog):
         self.df2_label = os.path.basename(path)
         self.btn_clear_overlay.setEnabled(True)
 
+        # same picker as for the main file, with the columns of this one
         overlay_cols = [c for c in df2.columns if c.lower() != 'file' and not c.startswith('e_')]
         self.combo_x2.clear()
         self.combo_y2.clear()
@@ -262,6 +264,7 @@ class PlotDialog(QDialog):
         self.combo_x2.setEnabled(bool(overlay_cols))
         self.combo_y2.setEnabled(bool(overlay_cols))
 
+        # start with the same columns as the main plot, if they exist
         x_default = self.combo_x.currentText()
         y_default = self.combo_y.currentText()
         if x_default not in overlay_cols and overlay_cols:
@@ -271,6 +274,7 @@ class PlotDialog(QDialog):
         self.combo_x2.setCurrentText(x_default)
         self.combo_y2.setCurrentText(y_default)
 
+        # any e_<name> columns in this file?
         err_note = "error columns detected" if self._has_error_columns(df2) else "no error columns"
         self.lbl_overlay.setText(f"Overlaying: {self.df2_label} ({err_note})")
         self._on_plot()

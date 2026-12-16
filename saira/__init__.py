@@ -3,6 +3,6 @@ from saira.saira_wapper import saira
 
 
 def gui():
-    """Launch the SAIRA graphical user interface."""
+    """opens the SAIRA GUI"""
     from saira.gui.main_gui import main
     main()

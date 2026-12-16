@@ -11,8 +11,8 @@ from saira.SairaFunctions import *
 
 def _has_positive(value):
     """
-    True if value is a number > 0, an array with any value > 0, or the path
-    to an existing file (e.g. a wavelength-dependent resolution curve).
+    True if value is a number > 0, an array with some value > 0, or a file that exists
+    (e.g. a resolution curve)
     """
     if value is None:
         return False
@@ -27,21 +27,21 @@ def _has_positive(value):
 
 
 def _col_has_positive(col):
-    """True if at least one entry of a table column satisfies _has_positive."""
+    """True if some entry of the column passes _has_positive"""
     return any(_has_positive(value) for value in col)
 
 
 def _read_per_spectrum_file(path, column):
     """
-    Read a table with one value per spectrum, e.g.
+    Reads a table with one value per spectrum, e.g.
 
         file                      sigma     z
         spec-0393-51794-0328.txt  222.0465  0.05907
 
-    The first column (or a column named 'file') holds the spectrum names and the
-    values are taken from the column named `column` (sigma, FWHM, R or z) or,
-    if there is none, from the second column. Returns a {file name: value} dict,
-    or None if the file is a wavelength-dependent curve (numeric first column).
+    Spectrum names come from the first column (or the one called 'file'). Values come from
+    the column called `column` (sigma, FWHM, R or z), or from the 2nd column if there is no
+    such column. Returns a dict {file: value}, or None if the file is actually a curve
+    (numbers in the first column).
     """
     with open(path) as f:
         first_line = next((line for line in f if line.strip() and not line.lstrip().startswith('#')), '')
@@ -73,11 +73,10 @@ def _is_number(text):
 
 def _fill_per_spectrum_column(file_table, column, value, allow_curve=True):
     """
-    Fill file_table[column] from `value`, unless the input table already has that
-    column (the table always takes precedence). `value` may be a number, a list or
-    1D array with one value per spectrum, the path to a per-spectrum table (see
-    _read_per_spectrum_file) or, when allow_curve is True, anything accepted by
-    read_resolution_curve (same curve for every spectrum).
+    Fills file_table[column] from `value`, unless the table already has the column (the table
+    always wins). `value` can be a number, a list/array with one value per spectrum, a file with
+    one value per spectrum (see _read_per_spectrum_file) or, if allow_curve, a resolution curve
+    (read_resolution_curve), used for all spectra.
     """
     if column in file_table.columns:
         if value is not None:
@@ -110,7 +109,7 @@ def _fill_per_spectrum_column(file_table, column, value, allow_curve=True):
 
 
 def _load_idx_definitions(index_defs):
-    """Accept either a path to an .ind file or an already-loaded structured array."""
+    """path to a .ind file or the array already read by read_idx_defs"""
     if isinstance(index_defs, np.ndarray) and index_defs.dtype.names is not None:
         return index_defs
     return read_idx_defs(index_defs)
@@ -118,10 +117,10 @@ def _load_idx_definitions(index_defs):
 
 def read_input_table(filename):
     """
-    Read the table listing the spectra: comma- (CSV) or tab/space-separated, with
-    a header containing at least a 'file' column. A 'redshift' column is accepted
-    as an alias of 'z'.
+    Reads the table with the spectra: CSV or tab/space separated, with a header and at least
+    a 'file' column. 'redshift' is also accepted for 'z'.
     """
+    # separator from the header: comma, tab or spaces
     with open(filename) as f:
         header = next((line for line in f if line.strip()), '')
     if ',' in header:
@@ -137,9 +136,8 @@ def read_input_table(filename):
 
 def list_spectrum_files(filename=None, path_to_files='./', file_extension=None):
     """
-    Resolve the list of spectrum file names for a run, using the same logic
-    saira() uses internally: a table with a 'file' column if given, otherwise
-    directory discovery by extension/pattern.
+    Names of the spectra of a run, the same way saira() does it: from the 'file' column of
+    the table, if there is one, otherwise everything in the folder matching the extension.
     """
     if filename is not None and os.path.isfile(filename):
         original_input = read_input_table(filename)
@@ -159,10 +157,8 @@ def list_spectrum_files(filename=None, path_to_files='./', file_extension=None):
 
 def get_spectra_wavelength_range(path_to_files, files):
     """
-    Scan a batch of spectrum files and return (global_min, global_max): the
-    lowest wavelength found in any spectrum and the highest wavelength found
-    in any spectrum (i.e. the union of wavelength coverage across the batch).
-    Returns (None, None) if no file could be read.
+    Reads all the spectra and returns (min, max): lowest and highest wavelength found in any
+    of them. (None, None) if no file could be read.
     """
     mins, maxs = [], []
     for f in files:
@@ -180,10 +176,7 @@ def get_spectra_wavelength_range(path_to_files, files):
 
 
 def filter_idx_by_range(idx_definitions, wave_min, wave_max):
-    """
-    Boolean mask (True = keep) for the indices whose Line Limits (the 'defs'
-    field) fall entirely within [wave_min, wave_max].
-    """
+    """True for the indices whose line limits ('defs') are fully inside [wave_min, wave_max]"""
     return np.array([
         (line['defs'][0] >= wave_min) and (line['defs'][1] <= wave_max)
         for line in idx_definitions
@@ -191,7 +184,7 @@ def filter_idx_by_range(idx_definitions, wave_min, wave_max):
 
 
 def write_idx_defs(idx_definitions, path, mask=None):
-    """Write index definitions (optionally filtered by a boolean mask) to a .ind file."""
+    """writes the index definitions to a .ind file (only the True ones, if a mask is given)"""
     if mask is None:
         mask = np.ones(len(idx_definitions), dtype=bool)
     with open(path, 'w') as f:
@@ -247,29 +240,29 @@ def saira(filename = None,
      path_to_files: path to directory containing spectra
      file_extension: pattern/extension to scan in path_to_files when filename is None (e.g. '.txt', '.dat', '*.spec')
      IndexDefs: input file with the index definitions
-     do_resolution: master flag. If False, sigma/FWHM/R correction is skipped entirely,
-                    even if a 'sigma', 'FWHM' or 'R' column is present in the input table.
-     do_redshift: master flag. If False, the redshift correction is skipped entirely,
-                  even if a 'z' column is present in the input table.
-     error_method: analytic uncertainties (when simulate is None): 'vollmann' (default),
-                   Vollmann & Eversberg (2006) with the S/N of the mean flux, or 'propagation',
-                   first-order propagation of the pixel uncertainties through the measurement.
-     use_flags: if True (default), a fourth column in the spectrum files is read as a
-                pixel mask (non-zero = bad pixel).
-     mask_regions: list of (lambda_min, lambda_max) intervals (rest frame) to be masked
-                   in all spectra, e.g. emission lines or sky residuals.
-     bpr_thres: bad pixel ratio within the bandpasses of an index above which the index
-                is not measured (NaN), as in pyLick. Bad pixels (flags, mask_regions,
-                non-finite fluxes or non-positive errors) are linearly interpolated.
+     do_resolution: if False no sigma/FWHM/R correction at all, even if the table has
+                    'sigma', 'FWHM' or 'R' columns
+     do_redshift: if False no redshift correction, even if the table has a 'z' column
+     error_method: analytic errors (if simulate is None). 'vollmann' (default): Vollmann &
+                   Eversberg (2006) with the S/N of the mean flux. 'propagation': first order
+                   propagation of the pixel errors
+     use_flags: if True (default) a 4th column in the spectra is read as pixel flags
+                (!=0 is bad)
+     mask_regions: list of (lambda_min, lambda_max), rest frame, masked in all spectra
+                   (e.g. emission lines, sky residuals)
+     bpr_thres: max fraction of bad pixels in the bands of an index, above it we give NaN.
+                Bad pixels (flags, mask_regions, nan flux, errors <=0) are
+                linearly interpolated
     '''
     if error_method not in ('vollmann', 'propagation'):
         raise ValueError(f"error_method must be 'vollmann' or 'propagation' (got '{error_method}').")
-    error_option = error
+    error_option = error         # keep the user option, 'error' gets overwritten below
     if not do_resolution:
         sigma_ini = sigma_fin = FWHM_ini = FWHM_fin = R_ini = R_fin = None
     if not do_redshift:
         z = None
 
+    #changing where you print the info.
     term = sys.stdout
     if print_log is not None:
         log_dir = os.path.dirname(print_log)
@@ -277,8 +270,9 @@ def saira(filename = None,
             os.makedirs(log_dir)
         sys.stdout = open(print_log, 'w')
 
-    idx_definitions = _load_idx_definitions(IndexDefs)
+    idx_definitions = _load_idx_definitions(IndexDefs) # loading idx definitions
 
+    # list of spectra, from the table or from the folder
     if filename is not None and os.path.isfile(filename):
         original_input = read_input_table(filename)
     else:
@@ -296,6 +290,9 @@ def saira(filename = None,
     file_table =  original_input.copy()
     if 'redshift' in file_table.columns and 'z' not in file_table.columns:
         file_table = file_table.rename(columns={'redshift': 'z'})
+    # check if in the table there is either FWHM (A), sigma (km/s) and R (lambda/d_lambda).
+    # if not, take them from the parameters: a number, one value per spectrum (list or file
+    # with file/value) or, for the resolution, a curve (wavelength/value)
     if do_resolution:
         _fill_per_spectrum_column(file_table, 'FWHM', FWHM_ini)
         _fill_per_spectrum_column(file_table, 'sigma', sigma_ini)
@@ -310,6 +307,7 @@ def saira(filename = None,
     else:
         file_table['z'] = None
 
+    # print what is going to be done before anything else (log file, terminal or GUI)
     print('=' * 60)
     print('SAIRA run configuration')
     print('=' * 60)
@@ -352,6 +350,7 @@ def saira(filename = None,
         print(f'All-indices plot directory: {allindices_plot_path}  (filename: {AllIndicesPlot})')
     print('=' * 60)
 
+    # create empty array to add the info from the eqw function
     error_names = np.array(['e_'+name for name in idx_definitions['name']])
     header = np.dstack((idx_definitions['name'], error_names)).flatten()
     header = np.insert(header, 0, 'file')
@@ -361,14 +360,17 @@ def saira(filename = None,
     data_table.set_index('file', inplace=True)
     file_table.set_index('file', inplace=True)
 
+    #create folde to add the figures
     if path_singleind_plots is not None:
         if not os.path.exists(path_singleind_plots): os.mkdir(path_singleind_plots)
 
+    #here the code starts to go throu every file, openning them and measuring the indices
     for file in file_table.index:
         print('----------------------------')
         
+        #open the files either if they have an error spectrum (and pixel flags) or not
         flags = None
-        error = error_option
+        error = error_option     # otherwise we keep the error spectrum of the previous file!
         try:
             if not use_flags:
                 raise ValueError
@@ -382,7 +384,7 @@ def saira(filename = None,
                 wave, flux = np.genfromtxt(os.path.join(path_to_files,file), usecols=(0,1), unpack=True)
                 print('Doing file '+file)
         
-        path=None
+        path=None #path that lead to the folder for the figures
         if path_singleind_plots is not None:
             path = os.path.join(path_singleind_plots,file)
             print('Individual indices plots saved in '+path)
@@ -399,6 +401,7 @@ def saira(filename = None,
             print('All indices plots saved in  '+pltallindices)
 
         
+        #actual code runs
         head_measurements, measurements = eqw(wave=wave, flux=flux, idx_definitions=idx_definitions,
                                             error=error, simulate=simulate, sigma_fin=sigma_fin,
                                             sigma_ini = file_table.loc[file, 'sigma'],
@@ -416,12 +419,14 @@ def saira(filename = None,
        
         data_table.loc[file] = pd.Series(measurements, index=head_measurements)
     
+    # cleaning table from columns that are all np.nan
     print('----------------------------')
     data_table = data_table.convert_dtypes()
     float64_cols = list(data_table.select_dtypes(include='Float64'))
     data_table[float64_cols] = data_table[float64_cols].astype(np.float64).values.tolist()
     data_table.dropna(axis=1, how='all', inplace=True)
 
+    #converting given indices to mag
     try:
         for idx in A_to_mag:
             i = np.where(idx_definitions['name'] == idx)[0][0]
@@ -433,6 +438,7 @@ def saira(filename = None,
     except TypeError:
         print('No indices converted to mag')
     
+    #computing additional indices
     try:
         with open(compute_idx) as f:
             for line in f:

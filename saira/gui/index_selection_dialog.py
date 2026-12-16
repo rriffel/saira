@@ -1,10 +1,8 @@
 """
-index_selection_dialog.py — Dialog to check/uncheck individual indices from an
-index-definitions file before a run.
+Dialog to turn on/off each index of the .ind file before running.
 
-Indices whose Line Limits fall outside the spectra wavelength range that was
-scanned for the current run start unchecked; trying to check one back on
-shows a warning explaining why.
+Indices with line limits outside the wavelength range of the spectra start unchecked,
+and if the user tries to check one of them we show a warning.
 """
 
 import numpy as np
@@ -20,7 +18,7 @@ from . import constants
 
 
 class IndexSelectionDialog(QDialog):
-    """Let the user pick which indices (rows of an .ind file) to include in a run."""
+    """choose which indices (lines of the .ind file) to measure"""
 
     def __init__(self, idx_definitions, wave_min=None, wave_max=None, parent=None):
         super().__init__(parent)

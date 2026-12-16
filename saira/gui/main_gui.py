@@ -1,9 +1,4 @@
-"""
-main_gui.py — Main SAIRA GUI window.
-
-A modern, single-page interface for configuring and running SAIRA
-(Self-consistent Algorithm for spectral Indices measuRements and Analysis).
-"""
+"""Main window of the SAIRA GUI."""
 
 import os
 import sys
@@ -34,6 +29,7 @@ from .plot_dialog import PlotDialog
 from .script_io import generate_script, import_script, ScriptImportError
 
 
+# tooltips for the Value/File rows
 RES_INI_FILE_TOOLTIP = (
     "File mode accepts either:\n"
     "  • a wavelength-dependent curve: two columns, wavelength (Å) and value,\n"
@@ -49,10 +45,12 @@ RES_FIN_FILE_TOOLTIP = (
 )
 
 
+# helpers
+
 def parse_mask_regions(text):
     """
-    Parse wavelength intervals such as "4855-4870, 5570-5585" (or "4855 4870; 5570 5585")
-    into a list of (lambda_min, lambda_max) tuples. Raises ValueError if malformed.
+    "4855-4870, 5570-5585" (or "4855 4870; 5570 5585") -> [(4855, 4870), (5570, 5585)].
+    ValueError if it can't be read.
     """
     import re
     numbers = [float(x) for x in re.findall(r"\d+(?:\.\d*)?|\.\d+", text or "")]
@@ -62,12 +60,12 @@ def parse_mask_regions(text):
 
 
 def format_mask_regions(regions):
-    """Inverse of parse_mask_regions."""
+    """the other way around of parse_mask_regions"""
     return ", ".join(f"{lo:g}-{hi:g}" for lo, hi in regions)
 
 
 def get_logo_path():
-    """Return the path to the SAIRA logo, or None if not found."""
+    """path to the logo (None if not there)"""
     pkg_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for ext in ("jpg", "jpeg", "png"):
         p = os.path.join(pkg_dir, "assets", f"logo.{ext}")
@@ -77,16 +75,18 @@ def get_logo_path():
 
 
 def get_support_dir():
-    """Return the path to the bundled support_files directory."""
+    """path to suport_files/"""
     pkg_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(pkg_dir, "suport_files")
 
 
+# worker thread, runs saira() in the background
+
 class SairaWorker(QThread):
-    """Run the SAIRA wrapper in a background thread."""
+    """runs saira() in a separate thread so the GUI does not freeze"""
 
     log_signal = pyqtSignal(str)
-    finished_signal = pyqtSignal(object)
+    finished_signal = pyqtSignal(object)   # DataFrame, or None if it failed
     error_signal = pyqtSignal(str)
 
     def __init__(self, kwargs):
@@ -94,6 +94,7 @@ class SairaWorker(QThread):
         self.kwargs = kwargs
 
     def run(self):
+        # send saira prints to the GUI log
         old_stdout = sys.stdout
         sys.stdout = _StreamRedirector(self.log_signal)
         try:
@@ -109,7 +110,7 @@ class SairaWorker(QThread):
 
 
 class _StreamRedirector(io.TextIOBase):
-    """Redirect write() calls to a Qt signal."""
+    """sends write() to a Qt signal"""
 
     def __init__(self, signal):
         super().__init__()
@@ -124,21 +125,24 @@ class _StreamRedirector(io.TextIOBase):
         pass
 
 
+# main window
+
 class MainWindow(QMainWindow):
-    """SAIRA — Main application window."""
+    """main window"""
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("SAIRA — Self-consistent Algorithm for spectral Indices measuRements and Analysis")
+        self.setWindowTitle("SAIRA - Self-consistent Algorithm for spectral Indices measuRements and Analysis")
         self.resize(1200, 860)
         self.setStyleSheet(constants.STYLESHEET)
 
         self.worker = None
         self.result_df = None
-        self.custom_idx_definitions = None
+        self.custom_idx_definitions = None  # only set if the user used "Select Indices…"
 
         self._init_ui()
 
+    # building the UI
 
     def _init_ui(self):
         central = QWidget(self)
@@ -147,9 +151,11 @@ class MainWindow(QMainWindow):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
+        # Sidebar
         sidebar = self._create_sidebar()
         main_layout.addWidget(sidebar)
 
+        # panels on top, log/results at the bottom
         right_side = QWidget()
         right_layout = QVBoxLayout(right_side)
         right_layout.setContentsMargins(0, 0, 0, 0)
@@ -157,6 +163,7 @@ class MainWindow(QMainWindow):
 
         splitter = QSplitter(Qt.Vertical)
 
+        # top (scroll)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll_content = QWidget()
@@ -173,6 +180,7 @@ class MainWindow(QMainWindow):
         scroll.setWidget(scroll_content)
         splitter.addWidget(scroll)
 
+        # bottom
         bottom = self._create_bottom_panel()
         splitter.addWidget(bottom)
         splitter.setStretchFactor(0, 3)
@@ -181,8 +189,10 @@ class MainWindow(QMainWindow):
         right_layout.addWidget(splitter)
         main_layout.addWidget(right_side, 1)
 
-        self.statusBar().showMessage("Ready — Configure parameters and click Run SAIRA.")
+        # Status bar
+        self.statusBar().showMessage("Ready. Set the parameters and click Run SAIRA.")
 
+    # sidebar
 
     def _create_sidebar(self):
         sidebar = QWidget()
@@ -192,6 +202,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(12, 20, 12, 20)
         layout.setSpacing(8)
 
+        # Title
         title = QLabel("SAIRA")
         title.setProperty("role", "appTitle")
         title.setStyleSheet("font-size: 20px; font-weight: 800; margin-bottom: 2px;")
@@ -202,6 +213,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(title)
         layout.addWidget(sub)
 
+        # Logo
         logo_path = get_logo_path()
         if logo_path:
             pix = QPixmap(logo_path)
@@ -214,6 +226,7 @@ class MainWindow(QMainWindow):
                 )
                 layout.addWidget(lbl)
 
+        # buttons to jump to each section
         self.nav_buttons = []
         sections = [
             ("1. Input Files", 0),
@@ -222,7 +235,7 @@ class MainWindow(QMainWindow):
             ("4. Plots & Output", 3),
         ]
         for text, idx in sections:
-            btn = QPushButton(text.replace("&", "&&"))
+            btn = QPushButton(text.replace("&", "&&"))  # Qt eats a single & (shortcut)
             btn.setObjectName("navBtn")
             btn.setCursor(Qt.PointingHandCursor)
             btn.clicked.connect(lambda _, i=idx: self._scroll_to_section(i))
@@ -231,6 +244,7 @@ class MainWindow(QMainWindow):
 
         layout.addSpacing(16)
 
+        # Run button
         self.btn_run = QPushButton("▶  Run SAIRA")
         self.btn_run.setProperty("role", "runBtn")
         self.btn_run.setCursor(Qt.PointingHandCursor)
@@ -239,6 +253,7 @@ class MainWindow(QMainWindow):
 
         layout.addSpacing(12)
 
+        # Config state
         lbl_cfg = QLabel("Configuration")
         lbl_cfg.setProperty("role", "accentLabel")
         lbl_cfg.setStyleSheet("font-size: 11px; font-weight: bold; margin-bottom: 2px;")
@@ -272,6 +287,7 @@ class MainWindow(QMainWindow):
 
         layout.addSpacing(12)
 
+        # Appearance
         lbl_appearance = QLabel("Appearance")
         lbl_appearance.setProperty("role", "accentLabel")
         lbl_appearance.setStyleSheet("font-size: 11px; font-weight: bold; margin-bottom: 2px;")
@@ -284,6 +300,7 @@ class MainWindow(QMainWindow):
 
         layout.addStretch()
 
+        # Footer
         footer = QLabel("Rogério Riffel\nJoão P. V. Benedetti\nUFRGS / Depto Astronomia")
         footer.setProperty("role", "mutedLabel")
         footer.setStyleSheet("font-size: 11px; line-height: 1.4;")
@@ -292,31 +309,37 @@ class MainWindow(QMainWindow):
         return sidebar
 
     def _on_toggle_theme(self, checked):
-        """Switch between light and dark mode."""
+        """light <-> dark"""
         constants.set_theme(checked)
         self.setStyleSheet(constants.STYLESHEET)
 
+    # section scroll
 
     def _scroll_to_section(self, idx):
-        """Scroll the main area to the requested GroupBox."""
+        """scrolls to the chosen GroupBox"""
         targets = [self.grp_input, self.grp_resolution, self.grp_options, self.grp_plots]
         if 0 <= idx < len(targets):
             targets[idx].ensurePolished()
+            # find the scroll area
             scroll = self.centralWidget().findChild(QScrollArea)
             if scroll:
                 scroll.ensureWidgetVisible(targets[idx], 0, 20)
 
+        # highlight the active button
         for i, btn in enumerate(self.nav_buttons):
             btn.setProperty("active", "true" if i == idx else "false")
             btn.style().unpolish(btn)
             btn.style().polish(btn)
 
+    # panel 1: input files
 
     def _create_panel_input_files(self):
         self.grp_input = QGroupBox("Input Files")
         lay = QVBoxLayout(self.grp_input)
         lay.setSpacing(10)
 
+        # redshift goes first since it depends on the mode: one z per spectrum (table)
+        # or a single z for the whole folder
         self.chk_enable_redshift = QCheckBox("  Enable Redshift Correction")
         self.chk_enable_redshift.setProperty("role", "masterToggle")
         self.chk_enable_redshift.setChecked(False)
@@ -349,14 +372,15 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.z_row)
 
         self.lbl_z_warning = QLabel(
-            "⚠  The same redshift will be applied to ALL spectra found in the directory. "
-            "To correct each spectrum with its own z, use Table / File List mode."
+            "Warning: the same z will be used for ALL spectra in the folder. "
+            "To use one z per spectrum, use Table / File List mode."
         )
         self.lbl_z_warning.setProperty("role", "dangerLabel")
         self.lbl_z_warning.setStyleSheet("font-size: 12px;")
         self.lbl_z_warning.setWordWrap(True)
         lay.addWidget(self.lbl_z_warning)
 
+        # Mode Selection
         mode_row = QWidget()
         mode_lay = QHBoxLayout(mode_row)
         mode_lay.setContentsMargins(0, 0, 0, 0)
@@ -390,6 +414,7 @@ class MainWindow(QMainWindow):
         self.pick_spectra_dir.line_edit.textChanged.connect(self._update_discovered_count)
         lay.addWidget(self.pick_spectra_dir)
 
+        # extension row, only in auto-discover mode
         self.ext_row = QWidget()
         ext_lay = QHBoxLayout(self.ext_row)
         ext_lay.setContentsMargins(0, 0, 0, 0)
@@ -415,6 +440,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.ext_row)
         self.ext_row.setVisible(False)
 
+        # index definitions (combo with the .ind files we ship)
         idx_row = QWidget()
         idx_layout = QHBoxLayout(idx_row)
         idx_layout.setContentsMargins(0, 0, 0, 0)
@@ -470,7 +496,7 @@ class MainWindow(QMainWindow):
         self._update_redshift_widgets()
 
     def _update_redshift_widgets(self, *_):
-        """Show only the redshift options that apply to the current input mode."""
+        """shows only the redshift options of the current mode"""
         enabled = self.chk_enable_redshift.isChecked()
         is_table = self.radio_table_mode.isChecked()
         self.lbl_z_table.setVisible(enabled and is_table)
@@ -485,9 +511,8 @@ class MainWindow(QMainWindow):
 
     def _validate_redshift_table(self, filename):
         """
-        With the redshift correction on in Table mode, the spectrum list must be a
-        CSV file with 'file' and 'redshift' columns and a valid z for every row.
-        Returns None if valid, or an error description string.
+        Redshift on + table mode: the list has to be a CSV with 'file' and 'redshift' and a valid
+        z in every line. Returns None if ok, or the error message.
         """
         if not filename.lower().endswith(".csv"):
             return (f"With the redshift correction enabled, the Spectrum List must be a CSV "
@@ -532,7 +557,7 @@ class MainWindow(QMainWindow):
             self.lbl_discovered_count.setText("")
 
     def _populate_idx_combo(self):
-        """Add bundled .ind files from suport_files/ to the combo box."""
+        """puts the .ind files of suport_files/ in the combo"""
         self.combo_idx_defs.clear()
         support_dir = get_support_dir()
         if os.path.isdir(support_dir):
@@ -547,6 +572,7 @@ class MainWindow(QMainWindow):
         )
         if path:
             name = os.path.basename(path)
+            # no duplicates
             idx = self.combo_idx_defs.findText(name)
             if idx >= 0:
                 self.combo_idx_defs.setCurrentIndex(idx)
@@ -555,14 +581,12 @@ class MainWindow(QMainWindow):
                 self.combo_idx_defs.setCurrentIndex(self.combo_idx_defs.count() - 1)
 
     def _on_idx_defs_changed(self):
+        # old selection was for another .ind file, drop it
         self.custom_idx_definitions = None
         self.lbl_idx_selection.setText("")
 
     def _current_spectra_file_list(self):
-        """
-        Resolve (files, path_to_files) for the currently configured spectra
-        source, or return (None, None) with a warning dialog if invalid.
-        """
+        """(files, path_to_files) for the current setup, or (None, None) after showing a warning."""
         from saira.saira_wapper import list_spectrum_files
 
         is_table_mode = self.radio_table_mode.isChecked()
@@ -613,6 +637,7 @@ class MainWindow(QMainWindow):
             n_total = len(idx_definitions)
             self.lbl_idx_selection.setText(f"Custom selection: {n_sel}/{n_total} indices active")
 
+    # panel 2: redshift & resolution
 
     def _create_panel_resolution(self):
         self.grp_resolution = QGroupBox("Resolution")
@@ -688,6 +713,7 @@ class MainWindow(QMainWindow):
         for row in self._resolution_rows:
             row.setEnabled(checked)
 
+    # panel 3: other settings
 
     def _create_panel_options(self):
         self.grp_options = QGroupBox("Other Settings")
@@ -792,6 +818,7 @@ class MainWindow(QMainWindow):
 
         self.panels_layout.addWidget(self.grp_options)
 
+    # panel 4: plots & output
 
     def _create_panel_plots(self):
         self.grp_plots = QGroupBox("Plots && Output")
@@ -822,6 +849,7 @@ class MainWindow(QMainWindow):
 
         self.panels_layout.addWidget(self.grp_plots)
 
+    # bottom: progress bar, log and results table
 
     def _create_bottom_panel(self):
         bottom = QWidget()
@@ -829,13 +857,16 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(20, 8, 20, 12)
         lay.setSpacing(8)
 
+        # Progress bar
         self.progress = QProgressBar()
-        self.progress.setRange(0, 0)
+        self.progress.setRange(0, 0)  # busy, no %
         self.progress.setVisible(False)
         lay.addWidget(self.progress)
 
+        # log on the left, table on the right
         h_split = QSplitter(Qt.Horizontal)
 
+        # Log console
         log_group = QWidget()
         log_lay = QVBoxLayout(log_group)
         log_lay.setContentsMargins(0, 0, 0, 0)
@@ -848,6 +879,7 @@ class MainWindow(QMainWindow):
         log_lay.addWidget(self.log_console)
         h_split.addWidget(log_group)
 
+        # Results table
         table_group = QWidget()
         table_lay = QVBoxLayout(table_group)
         table_lay.setContentsMargins(0, 0, 0, 0)
@@ -893,15 +925,15 @@ class MainWindow(QMainWindow):
 
         return bottom
 
+    # checking resolution & running
 
     def _validate_resolution_settings(self):
         """
-        Validate that the user has not specified unphysical resolution parameters
-        (e.g., trying to convolve to a higher spectral resolution).
-        Returns None if valid, or an error description string if invalid.
+        Checks the resolutions, e.g. we can't convolve to a higher resolution.
+        Returns None if ok, or the error message.
         """
         c_kms = 299792.458
-        ref_wave = 5000.0
+        ref_wave = 5000.0  # compare sigma/FWHM/R at 5000 A
 
         ini_rows = [("σ_ini", self.opt_sigma_ini, "sigma"),
                     ("FWHM_ini", self.opt_fwhm_ini, "fwhm"),
@@ -912,8 +944,11 @@ class MainWindow(QMainWindow):
         ini = [r for r in ini_rows if r[1].is_enabled()]
         fin = [r for r in fin_rows if r[1].is_enabled()]
 
+        # in table mode the initial resolution can come from the table (sigma, FWHM or R),
+        # and the table wins over the form
         table_ini_cols = self._table_resolution_columns()
 
+        # resolution is on, so we need an ini and a fin, otherwise nothing to do
         if not ini and not table_ini_cols:
             return (
                 "Enable Resolution Correction is checked, but no initial resolution "
@@ -940,10 +975,12 @@ class MainWindow(QMainWindow):
             elif row.value() <= 0:
                 return f"{label} must be strictly positive (> 0)."
 
+        # values from the table are checked later by saira(), spectrum by spectrum
         if table_ini_cols or not ini:
             return None
 
         (label_ini, row_ini, kind_ini), (label_fin, row_fin, kind_fin) = ini[0], fin[0]
+        # curves / per-spectrum values: saira() checks them (each spectrum, each wavelength)
         if row_ini.is_file() or row_fin.is_file():
             return None
 
@@ -977,7 +1014,7 @@ class MainWindow(QMainWindow):
         return None
 
     def _table_resolution_columns(self):
-        """Resolution columns (sigma, FWHM, R) present in the Spectrum List, in Table mode."""
+        """sigma/FWHM/R columns of the spectra table (table mode)"""
         if not self.radio_table_mode.isChecked():
             return []
         filename = self.pick_spectrum_list.text()
@@ -992,9 +1029,9 @@ class MainWindow(QMainWindow):
 
     def _validate_inputs(self, check_paths=True):
         """
-        Check the GUI state before a run (or a script export). Returns a list of
-        (title, message) tuples; empty if everything is fine. With check_paths=False
-        (script export) the spectra directory does not need to exist on this machine.
+        Checks everything before running (or exporting the script). Returns a list of
+        (title, message), empty if all ok. With check_paths=False (export) the spectra folder
+        doesn't have to exist on this computer.
         """
         is_table_mode = self.radio_table_mode.isChecked()
         filename = self.pick_spectrum_list.text() if is_table_mode else None
@@ -1012,6 +1049,7 @@ class MainWindow(QMainWindow):
         if errors:
             return [("Missing Input", "\n".join(errors))]
 
+        # table mode: z from the CSV (file,redshift)
         if self.chk_enable_redshift.isChecked() and is_table_mode:
             if check_paths or os.path.isfile(filename):
                 z_error = self._validate_redshift_table(filename)
@@ -1032,9 +1070,8 @@ class MainWindow(QMainWindow):
 
     def _build_saira_kwargs(self):
         """
-        Keyword arguments for saira() reproducing the current GUI state. IndexDefs
-        is the path of the index definitions file (a custom index selection is
-        applied by the caller).
+        Arguments for saira() from what is in the GUI. IndexDefs is the .ind path; a custom
+        index selection is applied by whoever calls this.
         """
         is_table_mode = self.radio_table_mode.isChecked()
         kwargs = {
@@ -1047,6 +1084,7 @@ class MainWindow(QMainWindow):
             "do_redshift": self.chk_enable_redshift.isChecked(),
         }
 
+        # resolution (only if the checkbox is on)
         if self.chk_enable_resolution.isChecked():
             for key, row in (("sigma_ini", self.opt_sigma_ini), ("sigma_fin", self.opt_sigma_fin),
                              ("FWHM_ini", self.opt_fwhm_ini), ("FWHM_fin", self.opt_fwhm_fin),
@@ -1054,9 +1092,11 @@ class MainWindow(QMainWindow):
                 if row.is_enabled():
                     kwargs[key] = row.value()
 
+        # redshift: column 'redshift' in table mode, one z for all in auto-discover
         if self.chk_enable_redshift.isChecked() and not is_table_mode:
             kwargs["z"] = self.spin_z.value()
 
+        # errors: MC, analytic or none (only one)
         if self.radio_err_montecarlo.isChecked():
             kwargs["simulate"] = self.spin_montecarlo_n.value()
         elif self.radio_err_analytical.isChecked():
@@ -1065,6 +1105,7 @@ class MainWindow(QMainWindow):
             kwargs["error"] = True
             kwargs["error_method"] = "propagation"
 
+        # bad pixels (skip defaults, keeps the exported script short)
         if not self.chk_use_flags.isChecked():
             kwargs["use_flags"] = False
         if self.opt_mask_regions.is_enabled() and self.opt_mask_regions.text():
@@ -1082,6 +1123,7 @@ class MainWindow(QMainWindow):
         if self.opt_compute_idx.is_enabled():
             kwargs["compute_idx"] = self.opt_compute_idx.text()
 
+        # Plots
         if self.opt_single_plots.is_enabled():
             kwargs["path_singleind_plots"] = self.opt_single_plots.text()
         if self.opt_all_plot.is_enabled():
@@ -1107,6 +1149,8 @@ class MainWindow(QMainWindow):
         kwargs = self._build_saira_kwargs()
         index_defs = kwargs["IndexDefs"]
 
+        # which indices: if the user picked them in "Select Indices…" use that, otherwise
+        # drop the ones outside the wavelength range of the spectra (ask once)
         from saira.saira_wapper import read_idx_defs, list_spectrum_files, get_spectra_wavelength_range, filter_idx_by_range
 
         if self.custom_idx_definitions is not None:
@@ -1142,6 +1186,7 @@ class MainWindow(QMainWindow):
 
         kwargs["IndexDefs"] = final_idx_definitions
 
+        # Clear previous run
         self.log_console.clear_log()
         self.results_table.clear()
         self.results_table.setRowCount(0)
@@ -1150,9 +1195,10 @@ class MainWindow(QMainWindow):
         self.btn_plot.setEnabled(False)
         self.result_df = None
 
+        # Start worker
         self.progress.setVisible(True)
         self.btn_run.setEnabled(False)
-        self.btn_run.setText("⏳  Running…")
+        self.btn_run.setText("Running…")
         self.statusBar().showMessage("Running SAIRA…")
 
         self.worker = SairaWorker(kwargs)
@@ -1162,7 +1208,7 @@ class MainWindow(QMainWindow):
         self.worker.start()
 
     def _on_worker_error(self, tb):
-        self.log_console.append_log(f"\n❌ ERROR:\n{tb}")
+        self.log_console.append_log(f"\nERROR:\n{tb}")
 
     def _on_worker_finished(self, result):
         self.progress.setVisible(False)
@@ -1174,13 +1220,13 @@ class MainWindow(QMainWindow):
             self._populate_table(result)
             self.btn_export.setEnabled(True)
             self.btn_plot.setEnabled(True)
-            self.log_console.append_log("\n✅ SAIRA finished successfully.")
-            self.statusBar().showMessage("Done — Results available in the preview table.")
+            self.log_console.append_log("\nSAIRA finished.")
+            self.statusBar().showMessage("Done. Results are in the table below.")
         else:
             self.statusBar().showMessage("Run finished with errors. Check the log.")
 
     def _populate_table(self, df):
-        """Fill QTableWidget from a pandas DataFrame."""
+        """fills the table with the DataFrame"""
         self.results_table.clear()
         cols = list(df.columns)
         self.results_table.setColumnCount(len(cols))
@@ -1218,9 +1264,10 @@ class MainWindow(QMainWindow):
         dlg = PlotDialog(self.result_df, parent=self, label=label)
         dlg.exec_()
 
+    # save / load config
 
     def _gather_config(self):
-        """Collect all GUI settings into a dict."""
+        """all GUI settings in a dict"""
         cfg = {}
         cfg["input_mode"] = "table" if self.radio_table_mode.isChecked() else "extension"
         cfg["file_extension"] = self.combo_extension.currentText()
@@ -1231,12 +1278,14 @@ class MainWindow(QMainWindow):
         cfg["idx_defs_path"] = self.combo_idx_defs.currentData()
         cfg["output_file"] = self.pick_output.text()
 
+        # Resolution toggles
         cfg["enable_resolution"] = self.chk_enable_resolution.isChecked()
         for name in ("sigma_ini", "sigma_fin", "fwhm_ini", "fwhm_fin", "r_ini", "r_fin"):
             w = getattr(self, f"opt_{name}")
             cfg[name] = {"enabled": w.is_enabled(), "value": w.spinbox.value(),
                          "mode": w.combo_mode.currentText(), "file": w.file_path()}
 
+        # Options
         cfg["enable_redshift"] = self.chk_enable_redshift.isChecked()
         cfg["z"] = {"value": self.spin_z.value()}
 
@@ -1260,6 +1309,7 @@ class MainWindow(QMainWindow):
         cfg["a_to_mag"] = {"enabled": self.opt_a_to_mag.is_enabled(), "value": self.opt_a_to_mag.line_edit.text()}
         cfg["compute_idx"] = {"enabled": self.opt_compute_idx.is_enabled(), "value": self.opt_compute_idx.line_edit.text()}
 
+        # Plots
         cfg["single_plots"] = {"enabled": self.opt_single_plots.is_enabled(), "value": self.opt_single_plots.line_edit.text()}
         cfg["all_plot"] = {"enabled": self.opt_all_plot.is_enabled(), "value": self.opt_all_plot.line_edit.text()}
         cfg["all_plot_dir"] = {"enabled": self.opt_all_plot_dir.is_enabled(), "value": self.opt_all_plot_dir.line_edit.text()}
@@ -1268,7 +1318,7 @@ class MainWindow(QMainWindow):
         return cfg
 
     def _apply_config(self, cfg):
-        """Restore GUI settings from a dict."""
+        """sets the GUI from a dict"""
         mode = cfg.get("input_mode", "table")
         if mode == "extension":
             self.radio_extension_mode.setChecked(True)
@@ -1280,6 +1330,7 @@ class MainWindow(QMainWindow):
         self.pick_spectra_dir.set_text(cfg.get("spectra_dir", ""))
         self.pick_output.set_text(cfg.get("output_file", "measurements.csv"))
 
+        # Restore idx defs combo
         idx_path = cfg.get("idx_defs_path")
         if idx_path:
             found = False
@@ -1293,12 +1344,14 @@ class MainWindow(QMainWindow):
                 self.combo_idx_defs.addItem(name, idx_path)
                 self.combo_idx_defs.setCurrentIndex(self.combo_idx_defs.count() - 1)
 
+        # Resolution
         self.chk_enable_resolution.setChecked(cfg.get("enable_resolution", False))
         for name in ("sigma_ini", "sigma_fin", "fwhm_ini", "fwhm_fin", "r_ini", "r_fin"):
             w = getattr(self, f"opt_{name}")
             d = cfg.get(name, {})
             w.set_state(d.get("enabled", False), d.get("value"), d.get("mode"), d.get("file"))
 
+        # Options
         self.chk_enable_redshift.setChecked(cfg.get("enable_redshift", False))
         d = cfg.get("z", {})
         if d.get("value") is not None:
@@ -1308,6 +1361,7 @@ class MainWindow(QMainWindow):
             method = cfg.get("error_method", "none")
             montecarlo_n = cfg.get("montecarlo_n", 100)
         else:
+            # old configs (before the error method buttons)
             old_simulate = cfg.get("simulate", {})
             if old_simulate.get("enabled"):
                 method = "montecarlo"
@@ -1335,6 +1389,7 @@ class MainWindow(QMainWindow):
         d = cfg.get("compute_idx", {})
         self.opt_compute_idx.set_state(d.get("enabled", False), d.get("value"))
 
+        # Plots
         d = cfg.get("single_plots", {})
         self.opt_single_plots.set_state(d.get("enabled", False), d.get("value"))
         d = cfg.get("all_plot", {})
@@ -1366,13 +1421,14 @@ class MainWindow(QMainWindow):
             self._apply_config(cfg)
             self.statusBar().showMessage(f"Configuration loaded from {path}")
 
+    # export / load script (.py)
 
     def _on_export_script(self):
         """
-        Write the current configuration as a standalone .py script that calls
-        saira() with the same arguments as "Run SAIRA" — meant to be run by hand
-        (e.g. on a cluster with no display) or loaded back with "Load Script".
+        Writes a .py that calls saira() with the same arguments as "Run SAIRA", to run by hand
+        (e.g. on a cluster without display) or to load back with "Load Script".
         """
+        # paths may not exist here, the script can run somewhere else
         problems = self._validate_inputs(check_paths=False)
         if problems:
             title, message = problems[0]
@@ -1404,9 +1460,9 @@ class MainWindow(QMainWindow):
 
     def _on_load_script(self):
         """
-        Fill the GUI from a script that calls saira() (the inverse of "Export
-        Script"). The script is executed with a recording saira() that only
-        stores its arguments — same trust level as running the script yourself.
+        Fills the GUI from a script that calls saira() (the inverse of "Export Script"). The
+        script runs with a fake saira() that only keeps the arguments, so it is the same as
+        running the script yourself.
         """
         if self.worker and self.worker.isRunning():
             QMessageBox.warning(self, "Running", "Wait for the current run to finish first.")
@@ -1421,7 +1477,7 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self, "Load Script",
             "This runs the script's own code to read its configuration (saira() itself is "
-            "not executed) — the same as running it yourself. Only continue if you trust "
+            "not executed), so it is the same as running it yourself. Only continue if you trust "
             f"'{os.path.basename(path)}'.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No
         )
@@ -1464,12 +1520,9 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Script Loaded", f"Configuration imported from:\n{path}")
 
     def _kwargs_to_config(self, kwargs, index_defs_path):
-        """
-        Translate the arguments of a saira() call into the GUI configuration
-        dict used by _apply_config(). Returns (cfg, warnings).
-        """
+        """saira() arguments -> config dict for _apply_config(). Returns (cfg, warnings)"""
         warnings = []
-        cfg = self._gather_config()
+        cfg = self._gather_config()   # whatever is not in the script stays as it is
         known = set(_SCRIPT_ARGS)
         unknown = sorted(set(kwargs) - known)
         if unknown:
@@ -1486,6 +1539,7 @@ class MainWindow(QMainWindow):
             cfg["idx_defs_path"] = index_defs_path
             cfg["idx_defs_text"] = os.path.basename(index_defs_path)
 
+        # Resolution
         cfg["enable_resolution"] = bool(kwargs.get("do_resolution", False))
         for key, name in (("sigma_ini", "sigma_ini"), ("sigma_fin", "sigma_fin"),
                           ("FWHM_ini", "fwhm_ini"), ("FWHM_fin", "fwhm_fin"),
@@ -1503,6 +1557,7 @@ class MainWindow(QMainWindow):
                                 f"file (wavelength, value) to use it in the GUI.")
             cfg[name] = row
 
+        # Redshift
         cfg["enable_redshift"] = bool(kwargs.get("do_redshift", False))
         z = kwargs.get("z")
         if cfg["enable_redshift"]:
@@ -1517,6 +1572,7 @@ class MainWindow(QMainWindow):
             else:
                 cfg["z"] = {"value": float(z)}
 
+        # Errors and other options
         if kwargs.get("simulate"):
             cfg["error_method"] = "montecarlo"
             cfg["montecarlo_n"] = int(kwargs["simulate"])
@@ -1542,6 +1598,7 @@ class MainWindow(QMainWindow):
         compute_idx = kwargs.get("compute_idx")
         cfg["compute_idx"] = {"enabled": bool(compute_idx), "value": compute_idx or ""}
 
+        # Plots and log
         for key, name in (("path_singleind_plots", "single_plots"), ("AllIndicesPlot", "all_plot"),
                           ("allindices_plot_path", "all_plot_dir"), ("print_log", "log_file")):
             value = kwargs.get(key)
@@ -1549,6 +1606,7 @@ class MainWindow(QMainWindow):
         return cfg, warnings
 
 
+# saira() args the GUI knows about
 _SCRIPT_ARGS = (
     "filename", "path_to_files", "file_extension", "IndexDefs", "output_file",
     "do_redshift", "z", "do_resolution", "sigma_ini", "FWHM_ini", "R_ini",
@@ -1559,18 +1617,23 @@ _SCRIPT_ARGS = (
 )
 
 
+# entry point
+
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setApplicationName("SAIRA")
 
+    # font
     font = QFont("Inter", 10)
     app.setFont(font)
 
+    # icon
     logo_path = get_logo_path()
     if logo_path:
         app.setWindowIcon(QIcon(logo_path))
 
+    # splash
     splash = None
     if logo_path:
         pix = QPixmap(logo_path)
@@ -1579,7 +1642,7 @@ def main():
             splash_pix = pix.scaledToWidth(480, Qt.SmoothTransformation)
             splash = QSplashScreen(splash_pix, Qt.WindowStaysOnTopHint)
             splash.showMessage(
-                "  SAIRA — Initializing…",
+                "  SAIRA: starting…",
                 Qt.AlignBottom | Qt.AlignLeft,
                 QColor("#FFFFFF"),
             )

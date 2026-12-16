@@ -1,13 +1,10 @@
 """
-script_io.py — Export the GUI configuration as a standalone Python script that
-calls saira() directly, and load such a script (or a hand-written one) back
-into the GUI.
+Export the GUI setup as a python script that calls saira(), and load it (or a script
+written by hand) back into the GUI.
 
-Loading does not parse the script's text: it runs the script with stand-ins for
-saira() and read_idx_defs() that only record their arguments, so any variables
-or expressions in the script are resolved by Python itself. Since this executes
-the script's own code, only load scripts you trust — the same trust level as
-running `python your_script.py` yourself.
+We don't parse the text of the script. It is run with fake saira() and read_idx_defs()
+that only keep their arguments, so variables etc. are solved by python. This means the
+code of the script is executed: only load scripts you trust (same as `python script.py`).
 """
 
 import contextlib
@@ -20,6 +17,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
+# order of the saira() args in the exported script
 _ARG_ORDER = (
     "filename", "path_to_files", "file_extension", "IndexDefs", "output_file",
     "do_redshift", "z",
@@ -31,14 +29,13 @@ _ARG_ORDER = (
 
 
 class ScriptImportError(Exception):
-    """Raised when a script can't be run, or never calls saira()."""
+    """the script failed or never called saira()"""
 
 
 def generate_script(kwargs: dict, selected_indices=None) -> str:
     """
-    Render the saira() call described by kwargs as standalone Python source.
-    kwargs["IndexDefs"] must be the path of the index definitions file; if
-    selected_indices is given, only those indices are measured.
+    Python code with the saira() call given by kwargs. kwargs["IndexDefs"] must be the path
+    of the .ind file; if selected_indices is given only those are measured.
     """
     index_defs = kwargs["IndexDefs"]
     lines = [
@@ -89,12 +86,10 @@ def generate_script(kwargs: dict, selected_indices=None) -> str:
 
 def import_script(path: str) -> tuple:
     """
-    Run the script at `path` with a recording saira() and return
-    (kwargs, index_defs_path, selected_indices, warnings), where kwargs are the
-    arguments of the last saira() call, index_defs_path the index definitions
-    file and selected_indices the names of the measured indices when the script
-    passes a filtered set of definitions (None otherwise).
-    Raises ScriptImportError if the script can't be run or never calls saira().
+    Runs the script with a fake saira() and returns
+    (kwargs, index_defs_path, selected_indices, warnings): kwargs of the last saira() call,
+    the .ind file, and the names of the indices if the script uses a filtered set
+    (None otherwise). ScriptImportError if it fails or never calls saira().
     """
     saira_pkg = importlib.import_module("saira")
     wrapper_mod = importlib.import_module("saira.saira_wapper")
@@ -125,7 +120,7 @@ def import_script(path: str) -> tuple:
             source = f.read()
         namespace = {"__name__": "__main__", "__file__": path}
         try:
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()):   # hide the prints of the script
                 exec(compile(source, path, "exec"), namespace)
         except Exception as e:
             raise ScriptImportError(f"Error while running '{os.path.basename(path)}': {e}") from e
@@ -134,7 +129,7 @@ def import_script(path: str) -> tuple:
             setattr(mod, name, original)
 
     if not calls:
-        raise ScriptImportError("The script ran but never called saira() — nothing to import.")
+        raise ScriptImportError("The script ran but never called saira(), nothing to import.")
 
     warnings = []
     if len(calls) > 1:

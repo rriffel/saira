@@ -1,4 +1,4 @@
-"""Allow running the SAIRA GUI with `python -m saira`."""
+"""so that `python -m saira` opens the GUI"""
 from saira.gui.main_gui import main
 
 if __name__ == "__main__":
