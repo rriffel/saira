@@ -15,7 +15,7 @@ and saved as a CSV file. Since observed spectra and models can be degraded to th
 before the measurement, the indices of both can be compared directly.
 
 SAIRA is a Python version, with several new features, of PACCE, our Perl code to compute continuum and
-equivalent widths ([Riffel & Vale 2011, Ap&SS, 334, 351](https://ui.adsabs.harvard.edu/abs/2011Ap%26SS.334..351R)).
+equivalent widths ([Riffel & Borges Vale 2011, Ap&SS, 334, 351](https://ui.adsabs.harvard.edu/abs/2011Ap%26SS.334..351R)).
 It can be used as a Python library or through a PyQt5 graphical interface.
 
 ---
@@ -483,9 +483,14 @@ Two notebooks are included:
 
 ## Citation
 
-If you use SAIRA, please cite the PACCE paper, on which SAIRA is based:
+If you use SAIRA, please cite the SAIRA paper:
 
-> Riffel, R. & Vale, T. B., 2011, Ap&SS, 334, 351
+> Riffel, R. & Benedetti, J. P. V., SAIRA: a Self-consistent Algorithm for spectral Indices
+> measuRements and Analysis, Ap&SS (submitted)
+
+and the PACCE paper, on which SAIRA is based:
+
+> Riffel, R. & Borges Vale, T., 2011, Ap&SS, 334, 351, doi:10.1007/s10509-011-0731-9
 
 ---
 
