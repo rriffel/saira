@@ -1,0 +1,48 @@
+cff-version: 1.2.0
+message: "If you use SAIRA, please cite it using the metadata below."
+type: software
+title: "SAIRA: Self-consistent Algorithm for spectral Indices measuRements and Analysis"
+version: 1.0.0
+date-released: "2026-12-16"
+license: MIT
+repository-code: "https://github.com/rriffel/saira"
+abstract: >-
+  SAIRA measures spectral indices (equivalent widths and breaks) on 1-D
+  spectra. It can broaden observed and model spectra to a common resolution
+  (given as sigma, FWHM or R, either fixed, wavelength dependent or per
+  spectrum), correct for redshift, mask bad pixels, and estimate uncertainties
+  analytically (Vollmann & Eversberg 2006, or first-order error propagation)
+  or by Monte Carlo simulation. Results are returned as a pandas DataFrame and
+  written to CSV. It ships with a PyQt5 graphical interface. SAIRA is a Python
+  rewrite and extension of PACCE (Riffel & Vale 2011).
+keywords:
+  - astronomy
+  - spectroscopy
+  - spectral indices
+  - equivalent widths
+  - Lick indices
+  - stellar populations
+  - galaxies
+  - Python
+authors:
+  - family-names: Benedetti
+    given-names: "João P. V."
+    # affiliation: "TODO"
+    # orcid: "https://orcid.org/TODO"
+  - family-names: Riffel
+    given-names: "Rogério"
+    # affiliation: "TODO"
+    # orcid: "https://orcid.org/TODO"
+references:
+  - type: article
+    title: "PACCE: Perl Algorithm to Compute Continuum and Equivalent Widths"
+    authors:
+      - family-names: Riffel
+        given-names: Rogério
+      - family-names: Vale
+        given-names: Tiberio B.
+    journal: "Astrophysics and Space Science"
+    volume: 334
+    start: 351
+    year: 2011
+    # doi: "TODO (confirm on ADS: 2011Ap&SS.334..351R)"
