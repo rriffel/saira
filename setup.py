@@ -19,7 +19,7 @@ setup(
         ],
     },
     include_package_data=True,
-    author="Joao P. V. Benedetti & Rogerio Riffel",
+    author="Rogerio Riffel & Joao P. V. Benedetti",
     url="https://github.com/rriffel/saira",
     python_requires=">=3.10",
     install_requires=["astropy", "pandas", "scipy", "matplotlib", "PyQt5"],

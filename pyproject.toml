@@ -10,8 +10,8 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-    {name = "Joao P. V. Benedetti"},
     {name = "Rogerio Riffel"},
+    {name = "Joao P. V. Benedetti"},
 ]
 
 dependencies = [
