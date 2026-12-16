@@ -8,6 +8,10 @@
   <strong>Self-consistent Algorithm for spectral Indices measuRements and Analysis</strong>
 </p>
 
+<p align="center">
+  <a href="https://doi.org/10.5281/zenodo.25297727"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25297727.svg" alt="DOI"></a>
+</p>
+
 SAIRA measures spectral indices (equivalent widths and breaks) in 1-D spectra. Before measuring, it
 can bring the spectra to a common spectral resolution, correct them for redshift and mask bad pixels,
 and it estimates the uncertainties of every index. The results are returned as a `pandas` DataFrame
@@ -487,6 +491,10 @@ If you use SAIRA, please cite the SAIRA paper:
 
 > Riffel, R. & Benedetti, J. P. V., SAIRA: a Self-consistent Algorithm for spectral Indices
 > measuRements and Analysis, Ap&SS (submitted)
+
+the software (version 1.0.0):
+
+> Riffel, R. & Benedetti, J. P. V., 2026, SAIRA v1.0.0, Zenodo, doi:10.5281/zenodo.25297727
 
 and the PACCE paper, on which SAIRA is based:
 

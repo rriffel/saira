@@ -3,9 +3,14 @@ message: "If you use SAIRA, please cite the paper below and the software version
 type: software
 title: "SAIRA: Self-consistent Algorithm for spectral Indices measuRements and Analysis"
 version: 1.0.0
+doi: "10.5281/zenodo.25297727"
 date-released: "2026-12-16"
 license: MIT
 repository-code: "https://github.com/rriffel/saira"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25297727"
+    description: "Zenodo archive of SAIRA v1.0.0"
 abstract: >-
   SAIRA is a Python package to measure equivalent widths, magnitude-defined
   spectral indices and spectral breaks, with the same preprocessing applied to
