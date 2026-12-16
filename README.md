@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://doi.org/10.5281/zenodo.25297727"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25297727.svg" alt="DOI"></a>
+  <a href="https://doi.org/10.5281/zenodo.25297726"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25297726.svg" alt="DOI"></a>
 </p>
 
 SAIRA measures spectral indices (equivalent widths and breaks) in 1-D spectra. Before measuring, it
@@ -495,6 +495,8 @@ If you use SAIRA, please cite the SAIRA paper:
 the software (version 1.0.0):
 
 > Riffel, R. & Benedetti, J. P. V., 2026, SAIRA v1.0.0, Zenodo, doi:10.5281/zenodo.25297727
+
+(doi:10.5281/zenodo.25297726 always points to the latest version)
 
 and the PACCE paper, on which SAIRA is based:
 

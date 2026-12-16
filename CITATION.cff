@@ -11,6 +11,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.25297727"
     description: "Zenodo archive of SAIRA v1.0.0"
+  - type: doi
+    value: "10.5281/zenodo.25297726"
+    description: "Zenodo archive of SAIRA, all versions"
 abstract: >-
   SAIRA is a Python package to measure equivalent widths, magnitude-defined
   spectral indices and spectral breaks, with the same preprocessing applied to
